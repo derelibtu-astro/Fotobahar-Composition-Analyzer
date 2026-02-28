@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fotobahar Composition Analyzer</title>
+<style>
+body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto;
+    background:#111;
+    color:#fff;
+    text-align:center;
+}
+header{
+    padding:30px;
+    font-size:28px;
+    font-weight:600;
+}
+.container{
+    padding:20px;
+}
+input{
+    margin:20px;
+}
+canvas{
+    max-width:90%;
+    border-radius:10px;
+    margin-top:20px;
+}
+.results{
+    margin-top:30px;
+    font-size:18px;
+    line-height:1.6;
+}
+.score{
+    font-size:40px;
+    font-weight:700;
+    margin-top:15px;
+}
+.footer{
+    margin-top:40px;
+    font-size:14px;
+    opacity:0.6;
+}
+button{
+    padding:10px 20px;
+    border:none;
+    border-radius:8px;
+    background:#ff5a5a;
+    color:white;
+    font-size:16px;
+    cursor:pointer;
+}
+</style>
+</head>
+<body>
+
+<header>Fotobahar – Composition Analyzer</header>
+
+<div class="container">
+<input type="file" id="upload" accept="image/*">
+<br>
+<button onclick="analyzeImage()">Analiz Et</button>
+<br>
+<canvas id="canvas"></canvas>
+
+<div class="results" id="results"></div>
+</div>
+
+<div class="footer">
+Separation | Dominant Color | Visual Complexity | Fotobahar AI v1.0
+</div>
+
+<script>
+
+let img = new Image();
+let canvas = document.getElementById("canvas");
+let ctx = canvas.getContext("2d");
+
+document.getElementById("upload").addEventListener("change", function(e){
+    const reader = new FileReader();
+    reader.onload = function(event){
+        img.onload = function(){
+            canvas.width = img.width;
+            canvas.height = img.height;
+            ctx.drawImage(img,0,0);
+        }
+        img.src = event.target.result;
+    }
+    reader.readAsDataURL(e.target.files[0]);
+});
+
+function analyzeImage(){
+    if(!img.src){
+        alert("Önce fotoğraf yükle.");
+        return;
+    }
+
+    const imageData = ctx.getImageData(0,0,canvas.width,canvas.height);
+    const data = imageData.data;
+
+    let totalPixels = data.length/4;
+    let redTotal = 0;
+    let edgeCount = 0;
+
+    for(let i=0;i<data.length;i+=4){
+        redTotal += data[i];
+    }
+
+    let avgRed = redTotal/totalPixels;
+
+    // Edge Detection (basit fark kontrolü)
+    for(let y=0;y<canvas.height-1;y++){
+        for(let x=0;x<canvas.width-1;x++){
+            let idx = (y*canvas.width + x)*4;
+            let idxRight = (y*canvas.width + (x+1))*4;
+
+            let diff = Math.abs(data[idx] - data[idxRight]);
+            if(diff > 30) edgeCount++;
+        }
+    }
+
+    let complexityScore = Math.min(100, Math.floor((edgeCount/totalPixels)*1000));
+    let colorScore = Math.min(100, Math.floor(avgRed/2));
+    let separationScore = 100 - complexityScore;
+
+    let finalScore = Math.floor((separationScore*0.4)+(colorScore*0.3)+( (100-complexityScore)*0.3 ));
+
+    let comment = "";
+
+    if(complexityScore > 60){
+        comment += "Arka plan detaylı. Separation zayıflayabilir.<br>";
+    }else{
+        comment += "Arka plan yumuşak. Separation iyi.<br>";
+    }
+
+    if(colorScore > 70){
+        comment += "Dominant renk baskın. Konu ile yarışabilir.<br>";
+    }else{
+        comment += "Renk dengesi kontrollü.<br>";
+    }
+
+    document.getElementById("results").innerHTML = `
+        Separation Skoru: ${separationScore}/100<br>
+        Renk Baskınlığı: ${colorScore}/100<br>
+        Görsel Karmaşıklık: ${complexityScore}/100<br>
+        <div class="score">Genel Skor: ${finalScore}/100</div>
+        <br>${comment}
+    `;
+}
+
+</script>
+
+</body>
+</html>
